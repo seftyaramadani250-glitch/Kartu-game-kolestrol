@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cholesterol Chase - Game Kolestrol Kreatif</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background: linear-gradient(to bottom, #ffcccc, #ccffcc);
+            margin: 0;
+            padding: 20px;
+        }
+        canvas {
+            border: 2px solid #333;
+            background: #f0f8ff;
+            display: block;
+            margin: 0 auto;
+        }
+        #score {
+            font-size: 24px;
+            margin: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        #instructions {
+            max-width: 600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Cholesterol Chase</h1>
+    <p>Game edukasi tentang kolestrol! Kendalikan dokter mini untuk makan makanan sehat dan hindari junk food. Jaga arteri tetap bersih!</p>
+    <div id="instructions">
+        <p><strong>Cara Bermain:</strong></p>
+        <ul>
+            <li>Gunakan tombol panah untuk bergerak.</li>
+            <li>Kumpulkan makanan sehat (🍎, 🥦) untuk menambah skor dan membersihkan kolestrol.</li>
+            <li>Hindari junk food (🍔, 🍟) – jika terlalu banyak, arteri tersumbat dan game over!</li>
+            <li>Tonton animasi kolestrol yang mengalir di arteri.</li>
+        </ul>
+    </div>
+    <button id="startBtn">Start Game</button>
+    <div id="score">Skor: 0 | Kolestrol: 0%</div>
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score');
+        const startBtn = document.getElementById('startBtn');
+
+        let player = { x: 400, y: 300, size: 20 };
+        let foods = [];
+        let junkFoods = [];
+        let score = 0;
+        let cholesterol = 0;
+        let gameRunning = false;
+        let particles = []; // Untuk animasi kolestrol mengalir
+
+        // Fungsi untuk membuat partikel animasi (kolestrol mengalir)
+        function createParticle(x, y) {
+            particles.push({
+                x: x,
+                y: y,
+                vx: Math.random() * 4 - 2,
+                vy: Math.random() * 4 - 2,
+                life: 100,
+                color: cholesterol > 50 ? '#ff0000' : '#00ff00' // Merah jika tinggi kolestrol, hijau jika rendah
+            });
+        }
+
+        // Gambar sprite sederhana (animasi karakter)
+        function drawPlayer() {
+            ctx.fillStyle = '#4CAF50';
+            ctx.fillRect(player.x - player.size/2, player.y - player.size/2, player.size, player.size);
+            // Tambah mata dan mulut untuk kreativitas
+            ctx.fillStyle = '#000';
+            ctx.fillRect(player.x - 5, player.y - 5, 3, 3); // Mata kiri
+            ctx.fillRect(player.x + 2, player.y - 5, 3, 3); // Mata kanan
+            ctx.fillRect(player.x - 3, player.y + 2, 6, 2); // Mulut
+        }
+
+        // Gambar makanan sehat
+        function drawFood(food) {
+            ctx.font = '20px Arial';
+            ctx.fillText('🍎', food.x, food.y);
+        }
+
+        // Gambar junk food
+        function drawJunkFood(junk) {
+            ctx.font = '20px Arial';
+            ctx.fillText('🍔', junk.x, junk.y);
+        }
+
+        // Update partikel
+        function updateParticles() {
+            particles.forEach((p, i) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                if (p.life <= 0) particles.splice(i, 1);
+            });
+        }
+
+        // Gambar partikel
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 100;
+                ctx.fillRect(p.x, p.y, 2, 2);
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        // Fungsi utama game loop
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Gerakkan pemain
+            if (keys.ArrowLeft && player.x > 0) player.x -= 5;
+            if (keys.ArrowRight && player.x < canvas.width) player.x += 5;
+            if (keys.ArrowUp && player.y > 0) player.y -= 5;
+            if (keys.ArrowDown && player.y < canvas.height) player.y += 5;
+
+            // Tambah makanan sehat secara acak
+            if (Math.random() < 0.02) {
+                foods.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height });
+            }
+
+            // Tambah junk food secara acak
+            if (Math.random() < 0.015) {
+                junkFoods.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height });
+            }
+
+            // Cek tabrakan dengan makanan sehat
+            foods.forEach((food, i) => {
+                if (Math.abs(player.x - food.x) < 20 && Math.abs(player.y - food.y) < 20) {
+                    foods.splice(i, 1);
+                    score += 10;
+                    cholesterol = Math.max(0, cholesterol - 5);
+                    for (let j = 0; j < 5; j++) createParticle(food.x, food.y); // Animasi partikel
+                }
+            });
+
+            // Cek tabrakan dengan junk food
+            junkFoods.forEach((junk, i) => {
+                if (Math.abs(player.x - junk.x) < 20 && Math.abs(player.y - junk.y) < 20) {
+                    junkFoods.splice(i, 1);
+                    cholesterol += 10;
+                    for (let j = 0; j < 5; j++) createParticle(junk.x, junk.y); // Animasi partikel
+                }
+            });
+
+            // Game over jika kolestrol > 100%
+            if (cholesterol > 100) {
+                gameRunning = false;
+                alert('Game Over! Arteri tersumbat. Skor akhir: ' + score);
+                resetGame();
+            }
+
+            // Gambar semua elemen
+            drawPlayer();
+            foods.forEach(drawFood);
+            junkFoods.forEach(drawJunkFood);
+            updateParticles();
+            drawParticles();
+
+            // Update skor
+            scoreDisplay.textContent = `Skor: ${score} | Kolestrol: ${cholesterol}%`;
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Reset game
+        function resetGame() {
+            player = { x: 400, y: 300, size: 20 };
+            foods = [];
+            junkFoods = [];
+            score = 0;
+            cholesterol = 0;
+            particles = [];
+        }
+
+        // Kontrol keyboard
+        let keys = {};
+        window.addEventListener('keydown', (e) => keys[e.code] = true);
+        window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+        // Mulai game
+        startBtn.addEventListener('click', () => {
+            gameRunning = true;
+            resetGame();
+            gameLoop();
+        });
+    </script>
+</body>
+</html>
